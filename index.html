@@ -494,7 +494,14 @@ function 계획다듬기(x) {
   if (x.자리 && Array.isArray(x.자리.P)) {
     var P = x.자리.P.filter(function (a) { return Array.isArray(a) && a.length >= 3 && a.slice(0, 3).every(function (v) { return isFinite(v); }); })
       .map(function (a) { return [+a[0], +a[1], +a[2], Math.max(1, Math.min(2, parseInt(a[3], 10) || 1))]; });
-    if (P.length) 자리 = { W: +x.자리.W || 245, H: +x.자리.H || 0, P: P };
+    if (P.length) {
+    var D = {};                                        // 관마다 지름(cm) — 혼적일 때만 · 앱이 그 지름 자리에 먼저(2026-12-01)
+    if (x.자리.D && typeof x.자리.D === 'object') Object.keys(x.자리.D).forEach(function (p) {
+      var d = +x.자리.D[p];
+      if (isFinite(d) && d > 0) D[_s(p).toUpperCase()] = d;
+    });
+    자리 = { W: +x.자리.W || 245, H: +x.자리.H || 0, P: P, D: D };
+  }
   }
   // 👁 눈 모드에 더 보일 번호(2026-11-18) — ◀ ▶ 앞뒤 차 · 📍 야드 칸(예정 아님). 번호 · 순번 · 칸 · 표만
   var 더 = { 이웃: [], 칸: [], 야드: [], 야드칸: [] }, 예정표 = {};
@@ -715,15 +722,16 @@ function 채움차례(계획, 사건들) {
   });
   return out;
 }
-/** 자리 채우기 — P(싣는 차례 자리 · 본수) · 차례(채움차례) · 핀({key: 자리 번호}) → {칸: [{a, 들: [차례 한 줄]}], 넘: 못 넣은 수, 다음: 빈 첫 자리 | -1} */
-function 자리채우기(P, 차례, 핀) {
+/** 자리 채우기 — P(싣는 차례 자리 · 본수) · 차례(채움차례) · 핀({key: 자리 번호}) · D({번호: 지름 cm} — 혼적, 2026-12-01) → {칸: [{a, 들: [차례 한 줄]}], 넘: 못 넣은 수, 다음: 빈 첫 자리 | -1} */
+function 자리채우기(P, 차례, 핀, D) {
   var 칸 = P.map(function (a) { return { a: a, 들: [] }; }), 남 = [], 넘 = 0;
   차례.forEach(function (x) {
     var k = 핀 ? 핀[x.key] : null;
     if (k != null && 칸[k] && 칸[k].들.length < 칸[k].a[3]) 칸[k].들.push(x); else 남.push(x);
   });
-  남.forEach(function (x) {
-    var 빈 = 칸.filter(function (c) { return c.들.length < c.a[3]; })[0];
+  남.forEach(function (x) {                              // 그 관 지름(D — 혼적일 때만)의 빈 자리 먼저, 없으면 빈 첫 자리(2026-12-01)
+    var d = D && x.p ? D[x.p] : 0, 빈들 = 칸.filter(function (c) { return c.들.length < c.a[3]; });
+    var 빈 = (d ? 빈들.filter(function (c) { return Math.abs(c.a[2] - d) <= 2; })[0] : null) || 빈들[0];
     if (빈) 빈.들.push(x); else 넘++;
   });
   var 다음 = -1;
@@ -1039,7 +1047,7 @@ function 트럭그리기() {
     바뀜 = true;
   });
   if (바뀜) 자리저장(st);
-  var r = 자리채우기(자리.P, 차례, st.핀), 다음 = st.다음 != null ? st.다음 : r.다음;
+  var r = 자리채우기(자리.P, 차례, st.핀, 자리.D), 다음 = st.다음 != null ? st.다음 : r.다음;
   var 바닥 = 0, 마진 = 14;
   자리.P.forEach(function (a) { 바닥 = Math.max(바닥, a[1] + a[2] / 2); });
   var W = 자리.W + 2 * 마진, H = Math.round(바닥 + 26), y0 = H - 12;
