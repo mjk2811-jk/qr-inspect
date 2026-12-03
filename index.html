@@ -724,14 +724,23 @@ function 채움차례(계획, 사건들) {
 }
 /** 자리 채우기 — P(싣는 차례 자리 · 본수) · 차례(채움차례) · 핀({key: 자리 번호}) · D({번호: 지름 cm} — 혼적, 2026-12-01) → {칸: [{a, 들: [차례 한 줄]}], 넘: 못 넣은 수, 다음: 빈 첫 자리 | -1} */
 function 자리채우기(P, 차례, 핀, D) {
-  var 칸 = P.map(function (a) { return { a: a, 들: [] }; }), 남 = [], 넘 = 0;
+  var 칸 = P.map(function (a) { return { a: a, 들: [], 맡: 0 }; }), 남 = [], 뒤 = [], 넘 = 0, 온 = {};
+  function 빈들(맡도) { return 칸.filter(function (c) { return c.들.length + (맡도 ? c.맡 : 0) < c.a[3]; }); }
   차례.forEach(function (x) {
+    온[x.p] = 1;
     var k = 핀 ? 핀[x.key] : null;
     if (k != null && 칸[k] && 칸[k].들.length < 칸[k].a[3]) 칸[k].들.push(x); else 남.push(x);
   });
-  남.forEach(function (x) {                              // 그 관 지름(D — 혼적일 때만)의 빈 자리 먼저, 없으면 빈 첫 자리(2026-12-01)
-    var d = D && x.p ? D[x.p] : 0, 빈들 = 칸.filter(function (c) { return c.들.length < c.a[3]; });
-    var 빈 = (d ? 빈들.filter(function (c) { return Math.abs(c.a[2] - d) <= 2; })[0] : null) || 빈들[0];
+  남.forEach(function (x) {                              // ① 지름을 아는 관(D — 혼적일 때만)은 그 지름 빈 자리에(2026-12-01)
+    var d = D && x.p ? D[x.p] : 0, 빈 = d ? 빈들().filter(function (c) { return Math.abs(c.a[2] - d) <= 2; })[0] : null;
+    if (빈) 빈.들.push(x); else 뒤.push(x);
+  });
+  Object.keys(D || {}).forEach(function (p) {            // ② 아직 안 찍은 지름 아는 관의 자리는 맡아 둠
+    var c = 온[p] ? null : 빈들(true).filter(function (c) { return Math.abs(c.a[2] - D[p]) <= 2; })[0];
+    if (c) c.맡++;
+  });
+  뒤.forEach(function (x) {                              // ③ 지름 모름 · 제 지름 자리가 다 찬 관은 맡지 않은 빈 첫 자리(없으면 그림 밖) —
+    var 빈 = 빈들(true)[0];                              //    먼저 찍힌 ⚠ 관이 60" 자리를 차지해 예정 관이 밀리던 것(12-03 '입력된 순서대로 들어가')
     if (빈) 빈.들.push(x); else 넘++;
   });
   var 다음 = -1;
